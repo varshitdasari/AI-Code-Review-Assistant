@@ -26,3 +26,19 @@ A GitHub App project built in phases. Phase 1 supplies webhook verification, uni
 ## Important
 
 The default `hashing` embedding provider is a deterministic development fallback, not a neural semantic model. Configure the optional OpenAI embedding provider for stronger semantic retrieval and re-index after switching providers. Phase 2 currently uses SQLAlchemy `create_all` for a simple local setup; add Alembic migrations and durable background indexing jobs before production deployment.
+
+## Phase 4: Benchmark & Evaluation
+
+Phase 4 adds a 50-case benchmark (30 development / 20 holdout), multi-provider
+model comparison (OpenAI-compatible, Anthropic Claude and local/open-source
+endpoints), strict ground-truth Precision/Recall/F1 with file/line localization,
+an independent explanation-quality judge, critic/RAG ablations, and reproducible
+reports. Start with `documentation/PHASE_4_GUIDE.md`; copy
+`benchmarks/configs/models.example.json` to the ignored local
+`benchmarks/configs/models.json` and keep credentials in `.env` only.
+
+Example development run from PowerShell:
+
+```powershell
+docker compose exec api python -m benchmarks.runner --split dev
+```

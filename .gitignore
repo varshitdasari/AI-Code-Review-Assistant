@@ -9,3 +9,6 @@ __pycache__/
 node_modules/
 .next/
 .DS_Store
+benchmarks/configs/models.json
+benchmarks/reports/*
+!benchmarks/reports/.gitkeep

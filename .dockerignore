@@ -9,3 +9,6 @@ __pycache__/
 .pytest_cache/
 node_modules/
 .next/
+benchmarks/configs/models.json
+benchmarks/reports/*
+!benchmarks/reports/.gitkeep

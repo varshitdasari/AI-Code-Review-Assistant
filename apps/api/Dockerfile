@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r /workspace/requirements.txt
 COPY apps/api/app /workspace/app
 COPY packages/diff_parser /workspace/diff_parser
 COPY packages/code_intelligence /workspace/code_intelligence
+COPY benchmarks /workspace/benchmarks
+COPY datasets /workspace/datasets
 COPY apps/api/tests /workspace/apps/api/tests
 COPY pytest.ini /workspace/pytest.ini
 

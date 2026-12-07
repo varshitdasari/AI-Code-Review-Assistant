@@ -1,0 +1,77 @@
+{
+  "config_version": "1.0.0",
+  "defaults": {
+    "temperature": 0,
+    "line_tolerance": 2,
+    "min_confidence": 0.65,
+    "require_same_rule_id": true,
+    "prompt_version": "phase4-review-v2",
+    "critic_prompt_version": "phase4-critic-v1",
+    "judge_prompt_version": "phase4-judge-v1"
+  },
+  "models": [
+    {
+      "id": "openai-candidate",
+      "display_name": "OpenAI candidate",
+      "provider": "openai_compatible",
+      "base_url": "https://api.openai.com/v1",
+      "model": "YOUR_OPENAI_MODEL_ID",
+      "api_key_env": "OPENAI_API_KEY",
+      "enabled": false,
+      "timeout_seconds": 90,
+      "max_output_tokens": 5000,
+      "json_mode": true,
+      "input_cost_per_1m_tokens_usd": null,
+      "output_cost_per_1m_tokens_usd": null,
+      "max_tokens_parameter": "max_completion_tokens",
+      "send_temperature_parameter": true
+    },
+    {
+      "id": "claude-candidate",
+      "display_name": "Anthropic Claude candidate",
+      "provider": "anthropic",
+      "base_url": "https://api.anthropic.com/v1",
+      "model": "YOUR_CLAUDE_MODEL_ID",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "enabled": false,
+      "timeout_seconds": 90,
+      "max_output_tokens": 5000,
+      "json_mode": false,
+      "input_cost_per_1m_tokens_usd": null,
+      "output_cost_per_1m_tokens_usd": null,
+      "send_temperature_parameter": false
+    },
+    {
+      "id": "opensource-local-candidate",
+      "display_name": "Open-source local candidate",
+      "provider": "openai_compatible",
+      "base_url": "http://host.docker.internal:11434/v1",
+      "model": "YOUR_LOCAL_MODEL_NAME",
+      "api_key_env": null,
+      "enabled": false,
+      "timeout_seconds": 180,
+      "max_output_tokens": 5000,
+      "json_mode": true,
+      "input_cost_per_1m_tokens_usd": 0,
+      "output_cost_per_1m_tokens_usd": 0,
+      "max_tokens_parameter": "max_tokens",
+      "send_temperature_parameter": true
+    }
+  ],
+  "judge": {
+    "id": "independent-explanation-judge",
+    "display_name": "Independent explanation-quality judge",
+    "provider": "openai_compatible",
+    "base_url": "https://api.openai.com/v1",
+    "model": "YOUR_INDEPENDENT_JUDGE_MODEL_ID",
+    "api_key_env": "OPENAI_API_KEY",
+    "enabled": false,
+    "timeout_seconds": 90,
+    "max_output_tokens": 4000,
+    "json_mode": true,
+    "input_cost_per_1m_tokens_usd": null,
+    "output_cost_per_1m_tokens_usd": null,
+    "max_tokens_parameter": "max_completion_tokens",
+    "send_temperature_parameter": true
+  }
+}

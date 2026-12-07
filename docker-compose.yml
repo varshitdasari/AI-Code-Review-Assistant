@@ -20,6 +20,8 @@ services:
       - ./apps/api/app:/workspace/app
       - ./packages/diff_parser:/workspace/diff_parser
       - ./packages/code_intelligence:/workspace/code_intelligence
+      - ./benchmarks:/workspace/benchmarks
+      - ./datasets:/workspace/datasets
       - ./secrets/github-app-private-key.pem:/run/secrets/github_app_private_key:ro
       - tree_sitter_cache:/root/.cache
     restart: unless-stopped
