@@ -24,8 +24,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const response = await fetch(path, { ...init, method, credentials: 'include', headers });
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { detail?: string } | null;
-    throw new ApiError(body?.detail ?? `API request failed (${response.status})`, response.status);
+    const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+    const message = Array.isArray(body?.detail)
+      ? body.detail
+          .map((item: { loc?: unknown[]; msg?: string }) => {
+            const field = Array.isArray(item.loc) ? String(item.loc[item.loc.length - 1] ?? 'field') : 'field';
+            return `${field}: ${item.msg ?? 'invalid'}`;
+          })
+          .join(', ')
+      : typeof body?.detail === 'string'
+        ? body.detail
+        : `API request failed (${response.status})`;
+    throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
