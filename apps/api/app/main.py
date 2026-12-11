@@ -2,14 +2,22 @@ import hashlib
 import hmac
 import json
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
+import redis
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
+from app.api.v1.dashboard import router as dashboard_router
+from app.api.v1.auth import router as auth_router
+from app.api.v1.ci import router as ci_router
+from app.api.v1.workspace_auth import router as workspace_auth_router
+from app.api.v1.workspace_access import router as workspace_access_router
+from app.api.v1.workspace_chat import router as workspace_chat_router, ws_router as workspace_chat_ws_router
 from app.database.models import (
     AuditEvent, CodeChunk, CodeFile, CodeImport, CodeReference, CodeSymbol, Repository,
 )
@@ -21,11 +29,27 @@ from app.services.review_service import review_pull_request
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("code-review-assistant")
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    initialize_database()
+    yield
+
+
 app = FastAPI(
     title="AI Code Review Assistant",
-    version="0.3.0",
-    description="GitHub App with AST code intelligence, hybrid retrieval and multi-pass PR review.",
+    version="0.4.0",
+    description="GitHub App with AST code intelligence, hybrid retrieval, PR review and private team workspace.",
+    lifespan=lifespan,
 )
+
+
+app.include_router(auth_router)
+app.include_router(dashboard_router)
+app.include_router(ci_router)
+app.include_router(workspace_auth_router)
+app.include_router(workspace_access_router)
+app.include_router(workspace_chat_router)
+app.include_router(workspace_chat_ws_router)
 
 
 class FullIndexRequest(BaseModel):
@@ -39,11 +63,6 @@ class SearchRequest(BaseModel):
     query: str = Field(min_length=2, max_length=2000)
     limit: int = Field(default=8, ge=1, le=20)
     include_related: bool = True
-
-
-@app.on_event("startup")
-def startup() -> None:
-    initialize_database()
 
 
 def verify_github_signature(raw_body: bytes, signature_header: str | None) -> bool:
@@ -75,7 +94,25 @@ def root() -> dict:
 
 @app.get("/health")
 def health() -> dict:
+    """Liveness only: confirms the ASGI process is responding."""
     return {"status": "healthy"}
+
+
+@app.get("/health/ready")
+def readiness() -> dict:
+    """Readiness: verifies PostgreSQL and Redis are reachable before traffic is sent."""
+    try:
+        with SessionLocal() as session:
+            session.execute(text("SELECT 1"))
+        client = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
+        try:
+            client.ping()
+        finally:
+            client.close()
+    except Exception as exc:
+        logger.warning("Readiness check failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="A required service is not ready.") from exc
+    return {"status": "ready", "dependencies": {"postgres": "ok", "redis": "ok"}}
 
 
 @app.post("/webhooks/github")

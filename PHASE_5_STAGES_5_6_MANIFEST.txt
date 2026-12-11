@@ -1,0 +1,24 @@
+Phase 5 Stages 5 + 6 overlay manifest
+======================================
+These are the only files in this overlay. Extract into the existing project root.
+
+.env.example
+.github/actions/ai-code-review/README.md
+.github/actions/ai-code-review/action.yml
+.github/workflows/ai-code-review-example.yml
+PHASE_5_STAGES_5_6_GUIDE.md
+PHASE_5_STAGES_5_6_VERIFICATION.md
+README.md
+apps/api/app/api/v1/auth.py
+apps/api/app/api/v1/ci.py
+apps/api/app/api/v1/dashboard.py
+apps/api/app/config.py
+apps/api/app/main.py
+apps/api/app/schemas/ci.py
+apps/api/tests/test_phase5_auth_ci.py
+apps/dashboard/nginx.conf
+apps/dashboard/src/App.test.tsx
+apps/dashboard/src/App.tsx
+apps/dashboard/src/lib/api.ts
+apps/dashboard/src/styles.css
+documentation/PHASE_5_ACTION_GUIDE.md

@@ -9,3 +9,6 @@ PyJWT[crypto]>=2.9,<3
 pgvector>=0.3.6,<1
 tree-sitter-language-pack>=1.28.0,<2
 pytest>=8,<9
+alembic>=1.13,<2
+redis>=5.0,<7
+argon2-cffi

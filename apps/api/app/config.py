@@ -15,6 +15,28 @@ class Settings(BaseSettings):
     github_webhook_secret: str = ""
     github_api_url: str = "https://api.github.com"
 
+    # Phase 5 Stage 5: dashboard GitHub OAuth and signed sessions.
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = ""
+    github_oauth_redirect_uri: str = "http://localhost:8000/api/v1/auth/github/callback"
+    dashboard_session_secret: str = ""
+    dashboard_url: str = "http://localhost:3000"
+    dashboard_allowed_github_users: str = ""
+    dashboard_allowed_github_orgs: str = ""
+
+    # Phase 6: private workspace security. Bootstrap token is one-time setup only;
+    # encryption key is a base64-encoded 32-byte key used for TOTP secrets at rest.
+    workspace_bootstrap_token: str = ""
+    workspace_encryption_key: str = ""
+    workspace_auth_secret: str = ""
+    workspace_session_minutes: int = 720
+    workspace_invitation_hours: int = 72
+    workspace_presence_ttl_seconds: int = 90
+
+    # Phase 5 Stage 6: CI Action uses a separate bearer secret.
+    ci_trigger_secret: str = ""
+    ci_allow_forks: bool = False
+
     # Phase 1 deterministic marker. It is not a vulnerability detector.
     test_marker: str = "AI_REVIEW_TEST"
 

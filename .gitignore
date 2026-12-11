@@ -12,3 +12,17 @@ node_modules/
 benchmarks/configs/models.json
 benchmarks/reports/*
 !benchmarks/reports/.gitkeep
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+backups/
+*.dump
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+apps/dashboard/dist/
+*.zip

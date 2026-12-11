@@ -1,0 +1,109 @@
+name: AI Code Review
+description: Trigger the AI Code Review Assistant for the current pull request.
+inputs:
+  api-url:
+    description: Public base URL for the AI Code Review Assistant API (for example https://review.example.com).
+    required: true
+  trigger-secret:
+    description: CI_TRIGGER_SECRET configured on the API server.
+    required: true
+  fail-on-severity:
+    description: Fail the job when findings at this severity or higher exist (none, critical, high, medium, low).
+    required: false
+    default: none
+outputs:
+  review-id:
+    description: Persisted review ID returned by the API.
+    value: ${{ steps.run-ai-review.outputs.review-id }}
+runs:
+  using: composite
+  steps:
+    - name: Trigger and wait for AI review
+      id: run-ai-review
+      shell: bash
+      env:
+        API_URL: ${{ inputs.api-url }}
+        CI_TRIGGER_SECRET: ${{ inputs.trigger-secret }}
+        FAIL_ON_SEVERITY: ${{ inputs.fail-on-severity }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        set -euo pipefail
+
+        if [[ -z "${API_URL}" ]]; then
+          echo "API URL is missing." >&2
+          exit 1
+        fi
+        if [[ -z "${CI_TRIGGER_SECRET}" ]]; then
+          echo "CI trigger secret is missing." >&2
+          exit 1
+        fi
+        echo "::add-mask::${CI_TRIGGER_SECRET}"
+
+        case "${FAIL_ON_SEVERITY}" in
+          none|critical|high|medium|low) ;;
+          *) echo "Invalid fail-on-severity value." >&2; exit 1 ;;
+        esac
+        if [[ ! "${PR_NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
+          echo "This action requires a pull_request event." >&2
+          exit 1
+        fi
+        if [[ ! "${PR_HEAD_SHA}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+          echo "Pull request head SHA is invalid." >&2
+          exit 1
+        fi
+
+        payload="$(jq -cn \
+          --arg repository "${GITHUB_REPOSITORY}" \
+          --arg head_sha "${PR_HEAD_SHA}" \
+          --argjson pull_number "${PR_NUMBER}" \
+          '{repository:$repository,pull_number:$pull_number,head_sha:$head_sha}')"
+        accepted="$(curl --fail-with-body --silent --show-error \
+          --request POST "${API_URL%/}/api/v1/ci/review" \
+          --header "Authorization: Bearer ${CI_TRIGGER_SECRET}" \
+          --header "Content-Type: application/json" \
+          --data "${payload}")"
+        review_id="$(jq -er '.review_id' <<<"${accepted}")"
+        echo "review-id=${review_id}" >> "${GITHUB_OUTPUT}"
+        echo "AI review accepted (review ID ${review_id})."
+
+        final_status="processing"
+        status_payload='{}'
+        for attempt in $(seq 1 60); do
+          status_payload="$(curl --fail-with-body --silent --show-error \
+            "${API_URL%/}/api/v1/ci/review/${review_id}" \
+            --header "Authorization: Bearer ${CI_TRIGGER_SECRET}" \
+            --header "Accept: application/json")"
+          final_status="$(jq -r '.status // "unknown"' <<<"${status_payload}")"
+          case "${final_status}" in
+            processed|failed|partial) break ;;
+            processing) sleep 5 ;;
+            *) echo "API returned an unexpected review status." >&2; exit 1 ;;
+          esac
+        done
+
+        if [[ "${final_status}" == "processing" ]]; then
+          echo "AI review did not finish before the action timeout." >&2
+          exit 1
+        fi
+        if [[ "${final_status}" == "failed" ]]; then
+          echo "AI review processing failed. Check the ReviewOps dashboard." >&2
+          exit 1
+        fi
+
+        severity_failure="false"
+        case "${FAIL_ON_SEVERITY}" in
+          critical)
+            severity_failure="$(jq -r '((.findings_by_severity.critical // 0) > 0)' <<<"${status_payload}")" ;;
+          high)
+            severity_failure="$(jq -r '((.findings_by_severity.critical // 0) + (.findings_by_severity.high // 0) > 0)' <<<"${status_payload}")" ;;
+          medium)
+            severity_failure="$(jq -r '((.findings_by_severity.critical // 0) + (.findings_by_severity.high // 0) + (.findings_by_severity.medium // 0) > 0)' <<<"${status_payload}")" ;;
+          low)
+            severity_failure="$(jq -r '((.findings_by_severity.critical // 0) + (.findings_by_severity.high // 0) + (.findings_by_severity.medium // 0) + (.findings_by_severity.low // 0) > 0)' <<<"${status_payload}")" ;;
+        esac
+        if [[ "${severity_failure}" == "true" ]]; then
+          echo "Configured finding severity threshold was reached (${FAIL_ON_SEVERITY})." >&2
+          exit 1
+        fi
+        echo "AI review completed with status: ${final_status}."

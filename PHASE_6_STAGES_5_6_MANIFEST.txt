@@ -1,0 +1,42 @@
+PHASE 6 STAGES 5 + 6 OVERLAY MANIFEST
+======================================
+
+ADDED
+- PHASE_6_STAGES_5_6_GUIDE.md
+- PHASE_6_STAGES_5_6_MANIFEST.txt
+- PHASE_6_STAGES_5_6_VERIFICATION.md
+- apps/dashboard/src/components/WorkspaceEntry.test.tsx
+- apps/dashboard/src/components/WorkspaceEntry.tsx
+- apps/dashboard/src/pages/SecuritySettings.tsx
+- apps/dashboard/src/pages/TeamManagement.tsx
+- apps/dashboard/src/pages/WorkspaceChat.tsx
+- documentation/phase6/PHASE_6_STAGES_5_6_GUIDE.md
+- documentation/phase6/PHASE_6_STAGES_5_6_MANIFEST.txt
+- documentation/phase6/PHASE_6_STAGES_5_6_VERIFICATION.md
+- scripts/backup_workspace.ps1
+
+UPDATED
+- .env.example
+- PHASE_6_GUIDE.md
+- apps/api/app/api/v1/workspace_access.py
+- apps/api/app/api/v1/workspace_chat.py
+- apps/api/app/main.py
+- apps/api/tests/test_dashboard_persistence_api.py
+- apps/api/tests/test_phase6_access_chat_contract.py
+- apps/dashboard/nginx.conf
+- apps/dashboard/src/App.test.tsx
+- apps/dashboard/src/App.tsx
+- apps/dashboard/src/components/Sidebar.tsx
+- apps/dashboard/src/lib/api.ts
+- apps/dashboard/src/styles.css
+- docker-compose.yml
+- documentation/phase6/PHASE_6_GUIDE.md
+
+DATABASE MIGRATIONS
+- No new migration; uses 20261207_04_workspace_access_chat from Stages 3/4.
+
+PRESERVED
+- GitHub webhook signature verification and duplicate-delivery protection.
+- Existing PostgreSQL/Redis services and named volumes.
+- Workspace sessions, CSRF checks and server-side role enforcement.
+- Review pipeline, benchmark assets and Phase 1–5 source behavior except additive Stage 5/6 wiring.

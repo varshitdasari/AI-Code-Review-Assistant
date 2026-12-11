@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -264,6 +265,71 @@ def _build_fallback_summary(contexts: list[ReviewFileContext]) -> PRSummaryOutpu
         security_and_quality_verdict="Automated static and multi-pass review completed.",
     )
 
+def _persist_review_safely(
+    *,
+    payload: dict[str, Any],
+    pull_request: dict[str, Any],
+    repository_name: str,
+    pull_number: int,
+    commit_id: str,
+    review_started_at: datetime,
+    contexts: list[ReviewFileContext],
+    accepted_findings: list[ReviewFinding],
+    published_comments: dict[str, dict[str, Any]],
+    comments_posted: int,
+    summary: PRSummaryOutput,
+) -> None:
+    """Persist review metadata after publication, never failing the review path."""
+    persistence_session = None
+    try:
+        from app.services.review_persistence import save_findings, save_review_run
+
+        pull_user = pull_request.get("user") or {}
+        base_ref = (pull_request.get("base") or {}).get("ref")
+        head_ref = (pull_request.get("head") or {}).get("ref")
+        summary_text = "\n".join(
+            part for part in (
+                summary.purpose_summary,
+                summary.security_and_quality_verdict,
+            ) if part
+        )
+        with SessionLocal() as persistence_session:
+            persisted_review = save_review_run(persistence_session, {
+                "repository": repository_name,
+                "pr_number": pull_number,
+                "pr_title": pull_request.get("title"),
+                "author": pull_user.get("login"),
+                "base_ref": base_ref,
+                "head_ref": head_ref,
+                "head_sha": commit_id,
+                "trigger_source": payload.get("trigger_source") or "webhook",
+                "status": "processed",
+                "started_at": review_started_at,
+                "finished_at": datetime.now(timezone.utc),
+                "files_reviewed": len(contexts),
+                "comments_posted": comments_posted,
+                "summary": summary_text,
+                "delivery_id": payload.get("delivery_id"),
+            })
+            save_findings(
+                persistence_session,
+                persisted_review.id,
+                accepted_findings,
+                publication_results=published_comments,
+            )
+            persistence_session.commit()
+    except Exception as exc:
+        logger.exception(
+            "Could not persist PR review; published GitHub comments are unchanged (%s)",
+            type(exc).__name__,
+        )
+        if persistence_session is not None:
+            try:
+                persistence_session.rollback()
+            except Exception:
+                pass
+
+
 def _build_pr_walkthrough_markdown(
     summary: PRSummaryOutput,
     accepted_findings: list[ReviewFinding],
@@ -307,6 +373,8 @@ def review_pull_request(payload: dict) -> int:
     if not all([installation_id, full_name, pull_number, commit_id]):
         raise ValueError("Webhook payload is missing installation, repository, PR or head SHA")
 
+    review_started_at = datetime.now(timezone.utc)
+    published_comments: dict[str, dict[str, Any]] = {}
     token = get_installation_token(int(installation_id))
     files = get_pull_files(token, full_name, int(pull_number))
     comments_posted = _post_phase1_marker_if_present(
@@ -321,6 +389,19 @@ def review_pull_request(payload: dict) -> int:
         token, full_name, commit_id, files
     )
     if not contexts:
+        _persist_review_safely(
+            payload=payload,
+            pull_request=pull_request,
+            repository_name=full_name,
+            pull_number=int(pull_number),
+            commit_id=commit_id,
+            review_started_at=review_started_at,
+            contexts=contexts,
+            accepted_findings=[],
+            published_comments=published_comments,
+            comments_posted=comments_posted,
+            summary=_build_fallback_summary(contexts),
+        )
         return comments_posted
 
     query_terms = [finding.rule_id for finding in static_findings]
@@ -351,7 +432,7 @@ def review_pull_request(payload: dict) -> int:
             logger.warning("PR review comment cap reached (%s)", settings.review_max_comments_per_pr)
             break
         try:
-            post_inline_comment(
+            comment_result = post_inline_comment(
                 token=token,
                 full_name=full_name,
                 pull_number=int(pull_number),
@@ -360,6 +441,10 @@ def review_pull_request(payload: dict) -> int:
                 line=finding.line_number,
                 body=build_github_comment(finding),
             )
+            published_comments[finding.finding_id] = {
+                "published": True,
+                "url": (comment_result or {}).get("html_url"),
+            }
             comments_posted += 1
         except Exception as exc:
             logger.warning(
@@ -391,5 +476,21 @@ def review_pull_request(payload: dict) -> int:
         )
     except Exception as exc:
         logger.warning("Could not publish PR walkthrough comment (%s)", type(exc).__name__)
+
+    # Persistence is deliberately best-effort: GitHub comments remain the
+    # primary review output and must not be affected by a database write error.
+    _persist_review_safely(
+        payload=payload,
+        pull_request=pull_request,
+        repository_name=full_name,
+        pull_number=int(pull_number),
+        commit_id=commit_id,
+        review_started_at=review_started_at,
+        contexts=contexts,
+        accepted_findings=accepted,
+        published_comments=published_comments,
+        comments_posted=comments_posted,
+        summary=summary,
+    )
 
     return comments_posted

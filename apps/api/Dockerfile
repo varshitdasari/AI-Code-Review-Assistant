@@ -11,6 +11,9 @@ COPY packages/code_intelligence /workspace/code_intelligence
 COPY benchmarks /workspace/benchmarks
 COPY datasets /workspace/datasets
 COPY apps/api/tests /workspace/apps/api/tests
+COPY apps/api/alembic /workspace/apps/api/alembic
+COPY alembic.ini /workspace/alembic.ini
+COPY scripts /workspace/scripts
 COPY pytest.ini /workspace/pytest.ini
 
 ENV PYTHONPATH=/workspace
