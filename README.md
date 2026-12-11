@@ -1,72 +1,48 @@
-# AI-Powered Code Review Assistant
+# AI Code Review Assistant (ReviewOps)
 
-A GitHub App project that reviews pull requests, indexes repository code intelligence, evaluates review quality, and exposes the results through the ReviewOps dashboard.
+Full-stack AI-powered GitHub Pull Request code review platform and private team workspace built with **FastAPI**, **PostgreSQL (`pgvector` + `tsvector` + RRF hybrid RAG)**, **Redis**, **Tree-sitter AST indexing**, **Gemini API** multi-pass review, and a **React + TypeScript** analytics dashboard with RBAC, 6-digit TOTP MFA, real-time presence, and team chat.
 
-## Capabilities
+---
 
-- **Phase 1:** GitHub webhook signature verification, delivery de-duplication, unified-diff parsing and inline PR comments.
-- **Phase 2:** Tree-sitter AST chunking, symbol/import/reference extraction, pgvector + PostgreSQL full-text hybrid search, and incremental indexing.
-- **Phase 3:** Static security prefilter, separate security/quality LLM review passes, Pydantic validation, critic/evidence gates and GitHub suggestion comments.
-- **Phase 4:** 50-case benchmark dataset, model comparison, holdout metrics, localization scoring, explanation-quality judge and critic/RAG ablations.
-- **Phase 5:** ReviewOps dashboard, evaluation reporting, persisted PR reviews/findings, GitHub OAuth session authentication, protected CI trigger endpoint, reusable GitHub Action, Docker hardening and release packaging checks.
+## Key Capabilities
 
-## Quick start (local Compose)
+* **Automated GitHub PR Code Review:** GitHub App webhook ingestion (HMAC-SHA256 verification, Redis delivery deduplication, line-level diff parsing), Tree-sitter AST hybrid RAG (`pgvector` + `tsvector` + RRF + caller/callee graph), and multi-pass Gemini API review (bugs, security, performance, tests) posting inline Review Comments and GitHub Check Runs.
+* **Evaluation Benchmark & CI Quality Gate:** 50-case benchmark harness (precision, recall, F1, latency, tokens) and dedicated CI review endpoint / GitHub Action gate.
+* **Analytics Dashboard & Private Company Workspace:** Review metrics, file hotspots, repository health, member roles (Owner, Reviewer, Viewer), single-use invite onboarding, CSRF-protected session cookies, 6-digit TOTP MFA with recovery codes, repository-level access control, WebSocket presence, audit logs, and team chat.
 
-1. Create `.env` from `.env.example`. Preserve real GitHub App settings and keep credentials out of source control.
-2. Keep the GitHub App private key in `secrets/github-app-private-key.pem` (or configure the matching mounted path).
-3. Generate the dashboard lockfile and verify frontend tests/build once on a machine with npm registry access:
+---
 
-   ```powershell
-   .\scripts\prepare_dashboard_lock.ps1
-   ```
+## Tech Stack
 
-   Commit `apps/dashboard/package-lock.json`; the dashboard image uses `npm ci` and requires the lockfile.
-4. Configure the GitHub OAuth App, dashboard allowlist, session secret and separate CI trigger secret as described in `README_DEPLOYMENT.md`.
-5. From the repository root, run:
+* **Backend:** Python 3.12, FastAPI, SQLAlchemy, Alembic, Pydantic v2, Uvicorn
+* **AI & RAG:** Google Gemini API (`gemini-3.5-flash-lite`), Tree-sitter AST, PostgreSQL (`pgvector` + `tsvector`), Redis 7
+* **Frontend:** React 18, TypeScript, Vite, Tailwind CSS
+* **Testing & Infra:** Pytest (133 automated tests), Vitest, Docker Compose, Nginx, GitHub Actions
 
-   ```powershell
-   docker compose config
-   docker compose up -d --build
-   docker compose exec api python -m alembic -c alembic.ini upgrade head
-   docker compose ps
-   ```
-6. Open `http://localhost:3000`. The API health endpoint is `http://localhost:8000/health`.
+---
 
-Do not run `docker compose down -v` during upgrades; that deletes the named PostgreSQL data volume.
+## Repository Structure
 
-## Main components
-
-- `packages/diff_parser`: Phase 1 unified-diff mapping.
-- `packages/code_intelligence`: Tree-sitter parsing, AST chunks, imports and call references.
-- `apps/api/app/services/indexing_service.py`: initial and incremental repository indexing.
-- `apps/api/app/services/retrieval_service.py`: pgvector + PostgreSQL full-text hybrid retrieval.
-- `apps/api/app/services/review_service.py`: existing PR review pipeline with the single guarded best-effort persistence hook.
-- `apps/api/app/services/review_persistence.py`: redaction and idempotent PR review/finding persistence.
-- `apps/api/app/api/v1/auth.py`: GitHub OAuth and signed dashboard sessions.
-- `apps/api/app/api/v1/ci.py`: separate-secret-protected CI trigger/status API.
-- `apps/dashboard`: React + TypeScript ReviewOps dashboard.
-- `.github/actions/ai-code-review`: reusable composite Action for same-repository PR reviews.
-
-## Development and evaluation
-
-The default `hashing` embedding provider is a deterministic development fallback, not a neural semantic model. Configure the optional OpenAI embedding provider for stronger semantic retrieval and re-index after switching providers.
-
-Phase 4 benchmark reports are read by the dashboard; dashboard validity flags do not alter benchmark scoring. Results with a missing case-failure rate or a rate above 10% are marked invalid and excluded from trend charts by default. Keep local benchmark model credentials in `.env`; `benchmarks/configs/models.json` is a local ignored file and must not be included in release archives.
-
-Example development benchmark run:
-
-```powershell
-docker compose exec api python -m benchmarks.runner --split dev
+```text
+ai-code-review-assistant/
+  apps/api/         # FastAPI backend, Alembic migrations, AST RAG, Gemini review engine, workspace auth & tests
+  apps/dashboard/    # React + TypeScript dashboard, workspace RBAC UI, presence & team chat
+  benchmarks/       # 50-case evaluation dataset and benchmark runner
+  docker-compose.yml # Multi-service orchestration (api, dashboard, postgres, redis)
+  .env.example       # Environment configuration template
 ```
 
-## Documentation
+---
 
-- `README_DEPLOYMENT.md` — configuration, Docker Compose deployment, migration, CI setup, release packaging and operational considerations.
-- `documentation/PHASE_2_GUIDE.md` — AST indexing and hybrid retrieval.
-- `documentation/PHASE_3_GUIDE.md` — multi-pass review behavior and verification.
-- `documentation/PHASE_4_GUIDE.md` — benchmark/evaluation workflow.
-- `documentation/PHASE_5_GUIDE.md` — overall Phase 5 architecture and stage map.
-- `documentation/PHASE_5_VERIFICATION.md` — final acceptance checklist.
-- `PHASE_5_STAGES_1_2_GUIDE.md` through `PHASE_5_STAGES_7_GUIDE.md` — detailed stage installation guides.
+## Local Setup
 
-Phase 5 Compose is a local/single-host baseline. Public deployment needs HTTPS termination, secure secret injection, restricted database/cache network access, backups, monitoring and a separate production security review.
+```bash
+cp .env.example .env
+# Place GitHub App private key at ./secrets/github-app.pem and set API keys in .env
+docker compose up -d --build
+docker compose exec api alembic upgrade head
+```
+
+* **Dashboard:** `http://localhost:3000`
+* **API Health & Docs:** `http://localhost:8000/health/ready` and `http://localhost:8000/docs`
+* **Run Tests:** `docker compose exec -e PYTHONPATH=/app api pytest`
